@@ -1,5 +1,15 @@
 'user strcit';
 
+const escapeHtml = (unsafe) => {
+    if (typeof unsafe !== 'string') return String(unsafe);
+    return unsafe
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+};
+
 module.exports = (app,db) => {
 
     //Get System/ warehouse information
@@ -11,16 +21,25 @@ module.exports = (app,db) => {
      * @param {string} brand.path.required - the beer brand you want to test
      */
     app.get('/v1/status/:brand', (req,res) =>{
-        var execSync = require('child_process').execSync;
-
-        try{
-            const test = execSync("curl https://letmegooglethat.com/?q="+ req.params.brand)
-            res.send(test)
+    const axios = require('axios');
+    const brand = encodeURIComponent(req.params.brand);
+    const url = `https://letmegooglethat.com/?q=${brand}`;
+    
+    axios.get(url, { 
+        timeout: 5000,
+        headers: {
+            'User-Agent': 'Mozilla/5.0 (Security Test)'
         }
-        catch (e){
-            console.log(e)
-        }
-        
+    })
+    .then(response => {
+        // Escape HTML to prevent XSS
+        const safeOutput = escapeHtml(response.data);
+        res.send(safeOutput);
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        res.status(500).send('Error occurred while checking status');
+    });
     });
         //redirect user to brand
     /**
