@@ -1,53 +1,37 @@
 'user strcit';
+
+const escapeHtml = (unsafe) => {
+    return unsafe
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+};
 module.exports = (app,db) => {
-    //Front End entry page
-    /**
-     * GET /
-     * @summary Front End Entry Page (SSTI - Server Side Template Injection)(Reflected XXS - Cross Site Scripting)
-     * @description  {{range.constructor("return global.process.mainModule.require('child_process').execSync('tail /etc/passwd')")()}}
- | localhost:5000/?message=<script>alert(0)</script>
-     * @tags frontend
-     * @param {string} message.query - a message to present to the user
-     */
-     app.get('/', (req,res) =>{
+    //Front End entry page - FIXED V2
+    app.get('/', (req,res) =>{
         console.log(req.session);
-  
-        const nunjucks = require('nunjucks')
-        const message = req.query.message || "Please log in to continue"
-        rendered = nunjucks.renderString(message);
-        res.render('user.html',
-        {message : rendered});
-
-
-        // res.render('user',{
-        //     data: scope,
-        //     message: {message:req.query.message}
-        // })
         
+        // Remove nunjucks.renderString() - just use the message directly
+        const message = req.query.message || "Please log in to continue";
+        
+        // Escape HTML to prevent XSS
+        const safeMessage = escapeHtml(message);
+        
+        res.render('user.html', {message : safeMessage});
     });
-        //Front End register page
-    /**
-     * GET /register
-     * @summary Front End Entry Page 
-     * @description  
-     * @tags frontend
-     * @param {string} message.query - a message to present to the user
-     */
- app.get('/register', (req,res) =>{
-
-    const nunjucks = require('nunjucks')
-    const message = req.query.message || "Please log in to continue"
-    rendered = nunjucks.renderString(message);
-    res.render('user-register.html',
-    {message : rendered});
-
-
-    // res.render('user',{
-    //     data: scope,
-    //     message: {message:req.query.message}
-    // })
     
-});
+    //Front End register page - FIXED V3
+    app.get('/register', (req,res) =>{
+        // Remove nunjucks.renderString() - just use the message directly
+        const message = req.query.message || "Please log in to continue";
+        
+        // Escape HTML to prevent XSS
+        const safeMessage = escapeHtml(message);
+        
+        res.render('user-register.html', {message : safeMessage});
+    });
     //Front End route to Register
     /**
      * GET /register
