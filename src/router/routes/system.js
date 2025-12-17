@@ -1,5 +1,6 @@
-'user strcit';
+'use strict';
 
+// Add HTML escaping function
 const escapeHtml = (unsafe) => {
     if (typeof unsafe !== 'string') return String(unsafe);
     return unsafe
@@ -10,7 +11,7 @@ const escapeHtml = (unsafe) => {
         .replace(/'/g, "&#039;");
 };
 
-module.exports = (app,db) => {
+module.exports = (app, db) => {
 
     //Get System/ warehouse information
     /**
@@ -20,28 +21,29 @@ module.exports = (app,db) => {
      * @tags system
      * @param {string} brand.path.required - the beer brand you want to test
      */
-    app.get('/v1/status/:brand', (req,res) =>{
-    const axios = require('axios');
-    const brand = encodeURIComponent(req.params.brand);
-    const url = `https://letmegooglethat.com/?q=${brand}`;
-    
-    axios.get(url, { 
-        timeout: 5000,
-        headers: {
-            'User-Agent': 'Mozilla/5.0 (Security Test)'
-        }
-    })
-    .then(response => {
-        // Escape HTML to prevent XSS
-        const safeOutput = escapeHtml(response.data);
-        res.send(safeOutput);
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        res.status(500).send('Error occurred while checking status');
+    app.get('/v1/status/:brand', (req, res) => {
+        const axios = require('axios');
+        const brand = encodeURIComponent(req.params.brand);
+        const url = `https://letmegooglethat.com/?q=${brand}`;
+        
+        axios.get(url, { 
+            timeout: 5000,
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Security Test)'
+            }
+        })
+        .then(response => {
+            // Escape HTML to prevent XSS
+            const safeOutput = escapeHtml(response.data);
+            res.send(safeOutput);
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            res.status(500).send('Error occurred while checking status');
+        });
     });
-    });
-        //redirect user to brand
+
+    //redirect user to brand
     /**
      * GET /v1/redirect/
      * @summary Redirect the user the beer brand website (Insecure redirect)
@@ -49,16 +51,17 @@ module.exports = (app,db) => {
      * @tags system
      * @param {string} url.query.required - the beer brand you want to redirect to
      */
-     app.get('/v1/redirect/', (req,res) =>{
-    var url = req.query.url
-    console.log(url)
-    if(url){
-        res.redirect(url);
-    } else{
-        next()
-    }
-        
+    app.get('/v1/redirect/', (req, res, next) => {
+        var url = req.query.url;
+        console.log(url);
+        if (url) {
+            // TO BE FIXED (V10) - will fix open redirect later
+            res.redirect(url);
+        } else {
+            next();
+        }
     });
+
     //initialize list of beers
     /**
      * POST /v1/init/
@@ -77,13 +80,14 @@ module.exports = (app,db) => {
      * @tags system
      * @param {object} request.body.required - the beer brand you want to test
      */
-     app.post('/v1/init', (req,res) =>{
+    app.post('/v1/init', (req, res) => {
         var serialize = require('node-serialize');
         const body = req.body.object;
-        var deser = serialize.unserialize(body)
-        console.log(deser)
-        
+        var deser = serialize.unserialize(body);
+        console.log(deser);
+        res.send('Deserialization attempted');
     });
+
     //perform a test on an endpoint
     /**
      * GET /v1/test/
@@ -91,28 +95,23 @@ module.exports = (app,db) => {
      * @tags system
      * @param {string} url.query.required - the beer brand you want to redirect to
      */
-     app.get('/v1/test/', (req,res) =>{
-         var requests = require('axios')
-        var url = req.query.url
-        console.log(url)
-        if(url){
-
+    app.get('/v1/test/', (req, res) => {
+        var requests = require('axios');
+        var url = req.query.url;
+        console.log(url);
+        if (url) {
             requests.get(url)
-            .then(Ares => {
-                //console.log(Ares);
-                res.json({response:Ares.status});
-                console.log(`statusCode: ${Ares.status}`);
-            })
-            .catch(error => {
-                console.error(error);
-                res.json({response:error});
-
-            });
-        } else{
-            res.json({error:"No url provided"});
-
+                .then(Ares => {
+                    //console.log(Ares);
+                    res.json({ response: Ares.status });
+                    console.log(`statusCode: ${Ares.status}`);
+                })
+                .catch(error => {
+                    console.error(error);
+                    res.json({ response: error });
+                });
+        } else {
+            res.json({ error: "No url provided" });
         }
-        console.log(res)
-            return
-        });
+    });
 };
