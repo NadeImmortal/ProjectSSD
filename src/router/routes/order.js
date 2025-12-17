@@ -59,17 +59,36 @@ module.exports = (app,db) => {
      * @param {string} filter.path - the column
      * @return {array<Beer>} 200 - success response - application/json
      */
-         app.get('/v1/search/:filter/:query', (req,res) =>{
-            const filter = req.params.filter
-            const query = req.params.query
-                const sql = "SELECT * FROM beers WHERE "+filter+" = '"+query+"'";
 
-                const beers = db.sequelize.query(sql, { type: 'RAW' }).then(beers => {
-                    res.status(200).send(beers);
+app.get('/v1/search/:filter/:query', async (req, res) => {
+    try {
+        const filter = req.params.filter;
+        const query = req.params.query;
 
-                }).catch(function (err) {
-                    res.status(501).send("error, query failed: "+err)
-                  })
-        
+        // 1. Validate filter parameter
+        const allowedFilters = ['id', 'name', 'brewery', 'style', 'abv', 'ibu', 'color'];
+        if (!allowedFilters.includes(filter)) {  // ADDED ! (NOT operator)
+            return res.status(400).json({
+                error: 'Invalid filter parameter',
+                allowed: allowedFilters
+            });
+        }
+
+        // 2. Use Sequelize query with proper parameterization
+        // and use parameterization only for the value
+        const sql = `SELECT * FROM beers WHERE ${filter} = ?`;
+        const result = await db.sequelize.query(sql, {
+            replacements: [query],
+            type: db.Sequelize.QueryTypes.SELECT
         });
+        
+        res.status(200).json(result);
+    } catch (error) {
+        console.error('SQL Error:', error);
+        res.status(500).json({
+            error: 'Database query failed',
+            message: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error'  
+        });
+    }
+});
 };
