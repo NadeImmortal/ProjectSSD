@@ -1,7 +1,17 @@
-'user strcit';
+'use strict';
+require('dotenv').config();
 const config = require('./../../config')
 var jwt = require("jsonwebtoken");
 const { user } = require('../../orm');
+// Validate JWT secret
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+    console.error('FATAL: JWT_SECRET environment variable is not set');
+    console.error('Please set JWT_SECRET in .env file');
+    process.exit(1);
+}
+console.log('JWT_SECRET loaded:', JWT_SECRET ? 'Yes' : 'No');
+
 module.exports = (app,db) => {
 
     //Get all users
@@ -15,7 +25,9 @@ module.exports = (app,db) => {
     app.get('/v1/admin/users/', (req,res) =>{
         //console.log("auth",req.headers.authorization)
         if (req.headers.authorization){ 
-        const user_object = jwt.verify(req.headers.authorization.split(' ')[1],"SuperSecret")
+        const user_object = jwt.verify(req.headers.authorization.split(' ')[1], JWT_SECRET, { 
+                        algorithms: ['HS256'] 
+        }); 
         db.user.findAll({include: "beers"})
             .then((users) => {
                 if (user_object.role =='admin'){
@@ -248,10 +260,11 @@ module.exports = (app,db) => {
                 if((user[0].password == userPassword) || (md5(user[0].password) == userPassword)){
                     //Add jwt token
                     //logge in logichere
-                    const jwtTokenSecret = "SuperSecret"
+                    const jwtTokenSecret = JWT_SECRET
                     const payload = { "id": user[0].id,"role":user[0].role }
                     var token = jwt.sign(payload, jwtTokenSecret, {
                         expiresIn: 86400, // 24 hours
+                        algorithm: 'HS256'  //more secure algorithm
                       });
                     res.status(200).json({
                         jwt:token,
@@ -401,10 +414,11 @@ module.exports = (app,db) => {
             // or
             //const isValid = authenticator.verify({ userToken, GeneratedToken });
                if(isValid || userToken == req.session.otp){
-                   const jwtTokenSecret = "SuperSecret"
+                   const jwtTokenSecret = JWT_SECRET
                    const payload = { "id": user.id,"role":user.role }
                    var jwttoken = jwt.sign(payload, jwtTokenSecret, {
                        expiresIn: 86400, // 24 hours
+                       algorithm: 'HS256'  //more secure algorithm
                      });
                    res.status(200).json({
                        jwt:jwttoken,
