@@ -52,14 +52,55 @@ module.exports = (app, db) => {
      * @param {string} url.query.required - the beer brand you want to redirect to
      */
     app.get('/v1/redirect/', (req, res, next) => {
-        var url = req.query.url;
-        console.log(url);
-        if (url) {
-            // TO BE FIXED (V10) - will fix open redirect later
-            res.redirect(url);
-        } else {
-            next();
+    const url = req.query.url;
+    
+    if (!url) {
+        return res.status(400).json({ error: 'URL parameter is required' });
+    }
+    
+    try {
+        // Parse the URL to validate it
+        const parsedUrl = new URL(url);
+        
+        // Whitelist allowed domains (adjust as needed)
+        const allowedDomains = [
+            'example.com',
+            'beercompany.com',
+            'trustedsite.com'
+        ];
+        
+        // Get the hostname (domain)
+        const hostname = parsedUrl.hostname;
+        
+        // Check if domain is in whitelist
+        const isAllowed = allowedDomains.some(domain => 
+            hostname === domain || hostname.endsWith('.' + domain)
+        );
+        
+        if (!isAllowed) {
+            return res.status(400).json({ 
+                error: 'Redirect to this domain is not allowed',
+                allowedDomains: allowedDomains
+            });
         }
+        
+        // Only allow HTTP and HTTPS protocols
+        if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+            return res.status(400).json({ 
+                error: 'Only HTTP and HTTPS protocols are allowed' 
+            });
+        }
+        
+        console.log('Safe redirect to:', url);
+        res.redirect(url);
+        
+    } catch (error) {
+        // If URL parsing fails, it's an invalid URL
+        return res.status(400).json({ 
+            error: 'Invalid URL format',
+            details: 'Please provide a valid URL including protocol (http:// or https://)'
+        });
+    }
     });
 
     //initialize list of beers
@@ -81,11 +122,83 @@ module.exports = (app, db) => {
      * @param {object} request.body.required - the beer brand you want to test
      */
     app.post('/v1/init', (req, res) => {
-        var serialize = require('node-serialize');
+    try {
+        // 1. Check if body exists
+        if (!req.body || typeof req.body !== 'object') {
+            return res.status(400).json({ 
+                error: 'Request body must be a JSON object' 
+            });
+        }
+
+        // 2. Use safe JSON parsing instead of node-serialize
+        // The 'object' field should contain JSON string
         const body = req.body.object;
-        var deser = serialize.unserialize(body);
-        console.log(deser);
-        res.send('Deserialization attempted');
+        
+        if (typeof body !== 'string') {
+            return res.status(400).json({ 
+                error: 'The "object" field must be a JSON string' 
+            });
+        }
+
+        // 3. Parse JSON safely (NOT node-serialize)
+        const parsedData = JSON.parse(body);
+        
+        // 4. Validate the structure
+        if (!parsedData || typeof parsedData !== 'object') {
+            return res.status(400).json({ 
+                error: 'Invalid data format: expected an object' 
+            });
+        }
+
+        // 5. Validate expected beer properties (if any)
+        // This depends on what your app expects
+        const allowedProperties = ['name', 'brewery', 'style', 'abv', 'ibu', 'color', 'description'];
+        const validatedData = {};
+        
+        // Only include allowed properties
+        for (const prop of allowedProperties) {
+            if (parsedData[prop] !== undefined) {
+                validatedData[prop] = parsedData[prop];
+            }
+        }
+
+        // 6. Process the data (example - you might want to save to database)
+        // For now, just log and return success
+        console.log('Received valid beer data:', Object.keys(validatedData));
+        
+        // Example: Save to database (uncomment if needed)
+        // await db.beer.create(validatedData);
+        
+        // 7. Return success response
+        res.status(200).json({
+            success: true,
+            message: 'Beer data processed successfully',
+            data: validatedData,
+            note: 'Data was validated and sanitized before processing'
+        });
+        
+    } catch (error) {
+        console.error('Initialization error:', error);
+        
+        // Handle specific error types
+        if (error instanceof SyntaxError) {
+            return res.status(400).json({ 
+                error: 'Invalid JSON format in the "object" field' 
+            });
+        }
+        
+        if (error instanceof TypeError) {
+            return res.status(400).json({ 
+                error: 'Invalid data type in the request' 
+            });
+        }
+        
+        // Generic error for unexpected issues
+        res.status(500).json({ 
+            error: 'Internal server error during initialization',
+            details: process.env.NODE_ENV === 'development' ? error.message : undefined
+        });
+    }
     });
 
     //perform a test on an endpoint
