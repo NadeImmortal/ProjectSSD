@@ -1,4 +1,4 @@
-'user strcit';
+'use strict';
 var fs = require('fs')
 module.exports = (app,db) => {
     //https://github.com/BRIKEV/express-jsdoc-swagger
@@ -22,34 +22,82 @@ module.exports = (app,db) => {
      * @param {string} picture.query.required picture identifier
      * @tags beer
      */
-     app.get('/v1/beer-pic/', (req,res) =>{
-            var filename = req.query.picture,
-            filePath = `../../../uploads/${filename}`;
-            const path=require('path')
-            //console.log(__dirname)
-            //console.log(path.dirname(filePath))
 
-            //path.normalize(filePath)
-            fs.readFile(path.join(__dirname, filePath),function(err,data){
-                if (err){
-                    res.send("error")
-                }else{
-                    if(filename.split('.').length == 1)
-                    {
-                        res.type('image/jpeg')
-                        //res.set('Content-Type', 'image/jpg');
-                        res.send(data)
-                        return;
-                }
-                let buffer = Buffer.from(data, 'utf8');
-                res.send(buffer)
-                    
-                }
-                
-            })
+     app.get('/v1/beer-pic/', (req, res) => {
+    // 1. Validate input exists
+    const filename = req.query.picture;
+    if (!filename) {
+        return res.status(400).json({ error: 'Picture parameter is required' });
+    }
 
+    // 2. Prevent path traversal attacks - more comprehensive
+    // Check for any directory traversal attempts
+    const path = require('path');
+    const normalized = path.normalize(filename);
+    
+    if (normalized !== filename || 
+        filename.includes('..') || 
+        filename.includes('/') || 
+        filename.includes('\\')) {
+        return res.status(400).json({ error: 'Invalid filename' });
+    }
+
+    // 3. Restrict to allowed image extensions
+    const allowedExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
+    const ext = path.extname(filename).toLowerCase();
+    if (!allowedExtensions.includes(ext)) {
+        return res.status(400).json({ 
+            error: 'Invalid file type', 
+            allowed: allowedExtensions 
+        });
+    }
+
+    // 4. Use a filename whitelist or mapping instead of direct user input
+    // This is the key fix: don't use user input in path.join()
+    
+    // Define a safe base directory
+    const uploadsDir = path.resolve(__dirname, '../../../uploads');
+    
+    // Create a mapping or use only the basename
+    const safeFilename = path.basename(filename); // Gets only the filename part
+    
+    // Construct path WITHOUT using user input in path.join
+    const safePath = path.join(uploadsDir, safeFilename);
+    
+    // Additional safety: validate the constructed path
+    const normalizedSafePath = path.normalize(safePath);
+    
+    // Ensure the path stays within uploads directory
+    if (!normalizedSafePath.startsWith(uploadsDir)) {
+        return res.status(400).json({ error: 'Invalid file path' });
+    }
+
+    // 5. Check if file exists
+    const fs = require('fs');
+    if (!fs.existsSync(normalizedSafePath)) {
+        return res.status(404).json({ error: 'File not found' });
+    }
+
+    // 6. Read and send file
+    fs.readFile(normalizedSafePath, (err, data) => {
+        if (err) {
+            console.error('File read error:', err);
+            return res.status(500).json({ error: 'Error reading file' });
+        }
+
+        // Set content type
+        const mimeTypes = {
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.png': 'image/png',
+            '.gif': 'image/gif',
+            '.webp': 'image/webp'
+        };
         
+        res.type(mimeTypes[ext] || 'application/octet-stream');
+        res.send(data);
     });
+});
         /**
      * GET /v1/search/{filter}/{query}
      * @summary Search for a specific beer (SQL Injection)
